@@ -1,27 +1,30 @@
 # DocuMind AI
 
-> **Status: Phase 1 complete — FastAPI foundation. Current work: Phase 2 (PDF processing).**
-> Implemented so far: repository structure, documentation, and a runnable FastAPI service with `/health`, `.env` config loading, CORS, and passing tests. Everything else below is **planned, not implemented**.
+> **Status: the core RAG pipeline, agent tools, MCP integration, and React UI are implemented. Authentication, MongoDB, chat history persistence, Docker, CI/CD, and production deployment are not started.**
 
-DocuMind AI is a full-stack AI document assistant that will allow users to upload documents and ask natural-language questions about their content. The system is designed around a React frontend, a Node.js/Express backend, a Python FastAPI AI service, a RAG (Retrieval-Augmented Generation) pipeline, and FAISS vector search.
+DocuMind AI is a full-stack AI document assistant that allows users to upload documents and ask natural-language questions about their content. The system is built around a React frontend, a Node.js/Express backend, a Python FastAPI AI service, a RAG (Retrieval-Augmented Generation) pipeline, and FAISS vector search.
 
 ### Current status
 
-- **Phase:** Phase 0 ✅, Phase 1 ✅ → **next: Phase 2**
-- **Done so far:** repository initialized · project structure · documentation · Git config · runnable FastAPI service (`GET /health`, `.env` config loading, CORS, 3 passing tests)
-- **Not implemented yet:** Authentication · PDF processing · chunking · embeddings · FAISS · LLM integration · chat · agentic workflows · MCP · Docker · deployment
+- **Implemented:** multi-format upload (PDF, CSV, XLS, XLSX), text extraction, chunking with page tracking, embeddings, FAISS retrieval, LLM answers with source metadata, agent tool calling, MCP server and client, Node proxy routes, React chat UI and document sidebar, light and dark theme, and the Python test suite.
+- **Partial:** multiple documents per question. The API accepts multiple document IDs; the UI selects one document.
+- **Not started:** authentication (JWT), MongoDB, chat history persistence, Docker, CI/CD, production deployment, backend tests, and frontend tests.
+- **Metadata:** a local JSON metadata store is implemented. MongoDB is not started.
+- **Chat history:** session history is held in the browser and is not persisted.
 
 ---
 
 ## 1. Overview
 
-DocuMind AI targets a single, clear job: turn a pile of PDF documents into something you can have a conversation with. A user uploads a document, the system extracts and indexes its content, and the user can then ask questions in plain language and receive answers grounded in the document — together with the page/slice information the answer came from.
+DocuMind AI targets a single, clear job: turn a pile of documents into something you can have a conversation with. A user uploads a document, the system extracts and indexes its content, and the user can then ask questions in plain language and receive answers grounded in the document, together with the page information the answer came from.
 
-The project is intentionally split into three deployable services so that each layer can be learned, tested, and scaled independently:
+The project is split into three deployable services so that each layer can be learned, tested, and scaled independently:
 
-- **Frontend (React + Vite)** — user interface.
-- **Main backend (Node.js + Express)** — application logic, users, auth, document metadata, chat history.
-- **AI service (Python + FastAPI)** — document processing, chunking, embeddings, FAISS retrieval, LLM interaction.
+- **Frontend (React + Vite)** - user interface.
+- **Main backend (Node.js + Express)** - upload validation, request proxying, and application APIs.
+- **AI service (Python + FastAPI)** - document processing, chunking, embeddings, FAISS retrieval, agent tools, and LLM interaction.
+
+The AI service stores document metadata as local JSON files next to each FAISS index. MongoDB is not used yet.
 
 ## 2. Problem Statement
 
@@ -29,235 +32,276 @@ Working with long documents is slow and error-prone. Readers must scan hundreds 
 
 DocuMind AI addresses this by combining:
 
-1. **Retrieval** — only the relevant slices of a document are considered.
-2. **Grounding** — answers are produced from retrieved context, not from model memory alone.
-3. **Attribution** — each answer carries source/page information so it can be verified.
+1. **Retrieval** - only the relevant slices of a document are considered.
+2. **Grounding** - answers are produced from retrieved context, not from model memory alone.
+3. **Attribution** - each answer carries source/page information so it can be verified.
 
 ## 3. Project Goals
 
 - Build a clean, multi-service architecture that separates web application concerns from AI concerns.
-- Implement a working RAG pipeline: PDF → text → chunks → embeddings → FAISS → context → LLM → answer.
+- Maintain a working RAG pipeline: document -> text -> chunks -> embeddings -> FAISS -> context -> LLM -> answer.
 - Return answers with source/page metadata, not just prose.
 - Keep the codebase approachable for a MERN developer who is concurrently learning Python, FastAPI, and AI engineering.
-- Progress in small, verifiable phases (see `docs/development-plan.md`) rather than one large build.
-- Leave the system ready for later additions: chat history, multiple documents, tool calling, agents, MCP, and production deployment.
+- Progress in small, verifiable increments rather than one large build.
+- Leave the system ready for later additions: authentication, MongoDB-backed metadata, persistent chat history, Docker, and deployment.
 
-## 4. Planned Features
+## 4. Feature Status
 
-> All features below are **planned**. None are implemented in Phase 0.
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Project structure and documentation | Implemented | Repository structure, docs, and service READMEs. |
+| FastAPI foundation | Implemented | `/health`, config loading, CORS, and tests. |
+| Multi-format upload (PDF, CSV, XLS, XLSX) | Implemented | Extension and MIME validation in the AI service and Node backend. |
+| PDF, CSV, and Excel text extraction | Implemented | `pypdf` for PDF; `pandas` with `openpyxl` and `xlrd` for spreadsheets. |
+| Chunking with page tracking | Implemented | Page and sheet metadata are retained on every chunk. |
+| Embeddings | Implemented | OpenAI-compatible embeddings API. |
+| FAISS vector index and retrieval | Implemented | Per-document FAISS index with similarity search. |
+| LLM answers with source citations | Implemented | Answers include document name and page metadata rendered by the UI. |
+| Agent tool calling | Implemented | Search, document info, and list-documents tools. |
+| MCP server and client | Implemented | Stdio MCP server and client used by the agent. |
+| Node upload validation and 10 MB limit | Implemented | Multer memory upload with type and size checks. |
+| Node proxy routes | Implemented | Document list, upload, and chat proxy to the AI service. |
+| React chat UI and document sidebar | Implemented | Upload, document selection, chat, and source display. |
+| Dark and light theme | Implemented | Theme toggle with local storage persistence. |
+| Document metadata (local JSON) | Implemented | `metadata.json` stored beside each FAISS index. |
+| Multiple documents per question | Partial | The API accepts multiple document IDs; the UI selects one document. |
+| Authentication (JWT) | Not started | No auth code or dependencies. |
+| MongoDB | Not started | No MongoDB code or dependencies. |
+| Chat history persistence | Not started | Session history is held in the browser and is not persisted. |
+| Backend tests | Not started | The backend test script is a placeholder. |
+| Frontend tests | Not started | No test script is defined. |
+| Docker | Not started | Placeholder README only. |
+| CI/CD | Not started | Placeholder README only. |
+| Production deployment | Not started | No deployment configuration. |
+| Python tests | Implemented | The Python test suite passes. |
 
-| Feature | Status |
-| --- | --- |
-| Project structure and documentation | ✅ Phase 0 |
-| FastAPI foundation (`/health`, config, CORS, tests) | ✅ Phase 1 |
-| PDF upload and text extraction | ⬜ Planned (Phase 2) |
-| Text chunking with page tracking | ⬜ Planned |
-| Embeddings generation | ⬜ Planned |
-| FAISS vector index and similarity search | ⬜ Planned |
-| LLM-powered answers with cited sources/pages | ⬜ Planned |
-| User authentication (JWT) | ⬜ Planned |
-| Document metadata storage (MongoDB) | ⬜ Planned |
-| Chat interface | ⬜ Planned |
-| Chat history persistence | ⬜ Planned |
-| Multiple document support | ⬜ Planned |
-| Tool calling / agentic workflows | ⬜ Planned |
-| MCP tool integration | ⬜ Planned |
-| Dockerized local environment | ⬜ Planned |
-| Production deployment | ⬜ Planned |
-
-## 5. Planned Architecture
+## 5. Architecture
 
 ```
 React Frontend
-       ↓
-Node.js / Express API          ← auth, users, metadata, chat history, authorization
-       ↓
-Python / FastAPI AI Service    ← PDF processing, chunking, embeddings, FAISS, retrieval, LLM
-       ↓
-Document Processing
-       ↓
-Chunking
-       ↓
-Embeddings
-       ↓
-FAISS Vector Search
-       ↓
-Relevant Document Context
-       ↓
-LLM (paid API, provider-agnostic)
-       ↓
-Answer + Source/Page Information
+      |
+Node.js / Express API
+      |
+Python / FastAPI AI Service
+      |
+Document processing -> chunking -> embeddings -> FAISS
+      |
+MCP tools (stdio server)
+      |
+LLM (OpenAI-compatible API)
+      |
+Answer + source metadata
 ```
 
 **Key decision:** Node.js remains the main application backend; FastAPI owns AI-related processing only. Rationale and per-service responsibilities are documented in [`docs/architecture.md`](docs/architecture.md).
+
+The agent calls MCP tools through the stdio client in `ai-service/app/services/mcp_client_service.py`. The MCP server is `ai-service/documind_mcp/server.py`.
 
 ## 6. Technology Stack
 
 | Layer | Technology | Notes |
 | --- | --- | --- |
-| Frontend | React, Vite | Deploy target: Netlify (later) |
-| Main backend | Node.js, Express.js | Deploy target: Render (later) |
-| AI service | Python, FastAPI | Deploy target: Render (later) |
-| Database | MongoDB | Atlas in production (later) |
-| Vector search | FAISS | Local index files for now |
-| Document storage | Local disk → Cloudinary (later) | Not configured yet |
-| LLM | Paid LLM API (TBD) | No provider hard-coded; chosen in a later phase |
-| Containerization | Docker | Later phase |
-| Version control | Git / GitHub | Local repo only at this stage |
+| Frontend | React 19, Vite 8, Tailwind CSS 4 | Deploy target: Netlify. |
+| Main backend | Node.js, Express 5 | Uses Multer, Axios, FormData, CORS, and dotenv. |
+| AI service | Python 3.11, FastAPI | Uses pypdf, pandas, openpyxl, and xlrd for ingestion. |
+| Database | Local JSON metadata | MongoDB is not started. |
+| Vector search | FAISS | Accessed through `langchain-community`. |
+| Document storage | Local disk | Files and indexes are stored under the AI service storage directory. |
+| LLM | OpenAI-compatible API | Provider, model, and base URL are configurable through environment variables. |
+| Containerization | Docker | Not started. |
+| Version control | Git / GitHub | Repository: https://github.com/SKSARUK10/documind-ai.git |
 
-## 7. RAG Workflow (Planned)
+## 7. RAG Workflow
 
-1. User uploads a PDF through the React frontend.
-2. Node.js validates the request, records document metadata in MongoDB, and forwards the file to the FastAPI AI service.
-3. FastAPI extracts text, preserving page numbers.
-4. Text is split into overlapping chunks; each chunk keeps a reference to its source document and page range.
-5. Chunks are converted into embeddings and written into a FAISS index.
-6. At question time, the user's question is embedded and the k most similar chunks are retrieved.
-7. Retrieved context + question are sent to the LLM with a prompt that requires grounded answers.
-8. The response is returned with answer text and source/page metadata.
-9. Node.js persists the exchange as chat history and returns it to the frontend.
+1. User uploads a PDF, CSV, XLS, or XLSX file through the React frontend.
+2. Node.js validates the extension and MIME type, enforces a 10 MB limit, and forwards the file to the FastAPI AI service.
+3. FastAPI extracts text and preserves page numbers; spreadsheet extraction also preserves sheet names.
+4. Text is split into overlapping chunks; each chunk keeps its page and sheet metadata.
+5. Chunks are converted into embeddings through an OpenAI-compatible API.
+6. The embeddings and chunks are written to a per-document FAISS index, with local JSON metadata stored beside it.
+7. At question time, the question is rewritten when needed and the MCP search tool retrieves the most relevant chunks.
+8. Retrieved context and the question are sent to the LLM with a prompt that requires grounded answers.
+9. The response is returned with answer text and source metadata: document name and page.
+10. The React UI renders the answer and its sources. Session history is held in the browser and is not persisted.
 
 ## 8. Project Structure
 
 ```
 documind-ai/
-│
-├── frontend/            # React + Vite application
-├── backend/             # Node.js / Express main API
-├── ai-service/          # Python / FastAPI AI service
-├── docs/                # Architecture and planning documents
-├── docker/              # Container configuration (later)
-├── .github/
-│   └── workflows/       # CI/CD (placeholder for now)
-│
-├── .gitignore
-├── .env.example         # Placeholder environment variables
-├── README.md
-└── LICENSE
+  frontend/
+    src/
+      components/
+      hooks/
+      services/
+  backend/
+    src/
+      controllers/
+      middleware/
+      routes/
+      services/
+  ai-service/
+    app/
+      api/routes/
+      core/
+      models/
+      services/
+      agents/          # placeholder package
+    documind_mcp/
+    scripts/
+    tests/
+    requirements.txt
+    requirements-dev.txt
+  docs/
+  docker/              # placeholder README only
+  .github/workflows/   # placeholder README only
+  .env.example
+  README.md
+  LICENSE
 ```
 
-Each service folder contains its own `README.md` describing its intended responsibilities. `backend/.env.example` and `ai-service/.env.example` hold service-specific placeholder variables.
+Each service has its own README and its own `.env.example` file.
 
-## 9. Development Roadmap
+## 9. Status Summary
 
-| Phase | Focus | Status |
-| --- | --- | --- |
-| 0 | Project setup and documentation | ✅ |
-| 1 | Python + FastAPI foundation | ✅ |
-| 2 | PDF document processing | ▶ **Current** |
-| 3 | Embeddings + FAISS | ⬜ |
-| 4 | RAG + LLM | ⬜ |
-| 5 | Node.js + MongoDB | ⬜ |
-| 6 | Node.js ↔ FastAPI integration | ⬜ |
-| 7 | React frontend | ⬜ |
-| 8 | Chat history and multiple documents | ⬜ |
-| 9 | Agentic capabilities | ⬜ |
-| 10 | MCP integration | ⬜ |
-| 11 | Docker and deployment | ⬜ |
-| 12 | Production improvements and cost optimization | ⬜ |
+Implemented:
 
-Full phase descriptions live in [`docs/development-plan.md`](docs/development-plan.md).
+- Multi-format ingestion, text extraction, chunking, embeddings, and FAISS retrieval.
+- RAG answers with document and page sources.
+- Agent tool calling and MCP server/client integration.
+- Node upload validation, proxy routes, and React chat UI.
+- Local JSON document metadata.
+- Light and dark theme.
+- Python test suite.
+
+Partial:
+
+- Multiple documents per question. The API accepts multiple IDs; the UI selects one.
+
+Not started:
+
+- Authentication (JWT).
+- MongoDB.
+- Persistent chat history.
+- Backend and frontend tests.
+- Docker, CI/CD, and production deployment.
 
 ## 10. Environment Variables
 
-Placeholder variables are listed in [`.env.example`](.env.example), with service-specific copies in `backend/.env.example` and `ai-service/.env.example`.
+Each service loads its own `.env` file. Copy the matching `.env.example` inside each service directory. Do not commit real `.env` files.
 
-```
-NODE_ENV=
-PORT=
-MONGODB_URI=
-AI_SERVICE_URL=
-LLM_API_KEY=
-JWT_SECRET=
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-```
+AI service (`ai-service/.env`):
 
-- These are **examples/placeholders only** — no real values are committed.
+- `ALLOWED_ORIGINS`
+- `LLM_API_KEY`
+- `LLM_MODEL`
+- `LLM_BASE_URL`
+- `EMBEDDING_MODEL`
+- `STORAGE_DIR`
+
+Backend (`backend/.env`):
+
+- `PORT`
+- `AI_SERVICE_URL`
+- `CORS_ORIGINS`
+
+Frontend (`frontend/.env`):
+
+- `VITE_API_BASE_URL`
+
+The documented command uses port 8000 (--port 8000).
+
+**Future, not used yet:** `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+
+- These are placeholders for work that is not started.
 - Real `.env` files are ignored by `.gitignore`.
 - Never commit API keys, secrets, or connection strings.
 
 ## 11. Local Development
 
-> The AI service runs today. Backend and frontend commands activate in Phases 5 and 7.
+Prerequisites: Node.js (LTS), Python 3.11+, Git. MongoDB is not required for the current local setup.
 
 ```bash
 # 1. Clone
-git clone <your-repo-url>
+git clone https://github.com/SKSARUK10/documind-ai.git
 cd documind-ai
 
-# 2. Environment (optional — safe defaults exist; no secrets committed)
-copy .env.example .env          # Windows
-# cp .env.example .env          # macOS / Linux
-
-# 3. AI service ✅ (Phase 1 — runnable now)
+# 2. AI service
 cd ai-service
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
-uvicorn app.main:app --reload   # http://127.0.0.1:8000  (docs at /docs)
-pytest                          # smoke tests
+pip install -r requirements-dev.txt
+# Create ai-service/.env from ai-service/.env.example
+uvicorn app.main:app --reload --port 8000
+# In another terminal, from ai-service:
+pytest
 
-# 4. Backend (Phase 5+)
+# 3. Backend
 cd ../backend
-# npm install
-# npm run dev
+npm install
+# Create backend/.env from backend/.env.example
+npm run dev
 
-# 5. Frontend (Phase 7+)
+# 4. Frontend
 cd ../frontend
-# npm install
-# npm run dev
+npm install
+# Create frontend/.env from frontend/.env.example
+npm run dev
 ```
 
-Prerequisites: Node.js (LTS), Python 3.11+, MongoDB (local or Atlas), Git.
+## 12. Testing
 
-## 12. Testing Strategy (Planned)
+- **Python service:** `pytest` under `ai-service/tests/`. The Python test suite passes.
+- **Node backend:** not started. `npm test` is a placeholder that exits with an error.
+- **Frontend:** not started. No test script is defined.
+- **Integration and RAG quality evaluation:** not started.
+- **CI:** not started.
 
-- **Python service** — `pytest` unit tests for extraction, chunking, retrieval helpers; later, evaluation sets for answer quality.
-- **Node backend** — `jest`/`vitest` unit tests plus supertest-style API tests.
-- **Frontend** — component tests with Vitest + React Testing Library; smoke tests for the upload/chat flows.
-- **Integration** — end-to-end happy path: upload → index → ask → grounded answer.
-- **RAG quality** — a small fixed question/answer dataset used to detect retrieval regressions.
-- CI wiring is deferred to a later phase; `.github/workflows/` currently holds only a placeholder README.
+## 13. Deployment
 
-## 13. Deployment Plan (Planned — free tier only)
+Status: Not started.
 
-**Constraint: the whole portfolio deployment must stay on free/free-tier services.** No AWS, Azure, GCP, Kubernetes, or paid infrastructure. Free-tier limits (cold starts, RAM, storage, bandwidth, ephemeral disks) are design inputs — see [`docs/architecture.md` §6](docs/architecture.md).
+Intended free-tier targets:
 
 | Component | Target |
 | --- | --- |
 | React frontend | Netlify |
 | Node.js backend | Render |
 | FastAPI AI service | Render |
-| MongoDB | MongoDB Atlas |
-| Files | Local storage → Cloudinary |
+| MongoDB | MongoDB Atlas (not used yet) |
+| Files | Local disk; Cloudinary is not used yet |
 | Secrets | Platform environment variables, never in Git |
 
-Deployment, containerization, and CI/CD are Phase 11 work.
+Docker, CI/CD, and deployment are not started.
 
-## 14. Security Considerations (Planned)
+## 14. Security
 
-- Secrets live only in environment variables; `.env*` is git-ignored (`.env.example` is the sole exception).
-- Authentication via JWT with short-lived access tokens and hashed passwords (Node.js side).
-- Strict file-type and size validation on uploads; extracted text and uploaded files stored outside the web root.
-- Rate limiting and request size limits on public endpoints.
-- Prompt-injection awareness: retrieved document content is treated as untrusted data in LLM prompts.
-- Least-privilege credentials for MongoDB, Cloudinary, and the LLM API key.
-- Input validation on every API boundary; CORS restricted to the known frontend origin.
-- Dependency and secret scanning once CI is introduced.
+Implemented:
+
+- Secrets live in environment variables; `.env` files are git-ignored.
+- Uploads are validated by extension and MIME type, with a 10 MB limit in the Node backend.
+- CORS is restricted to configured origins.
+- Uploaded files and indexes are stored under the AI service storage directory and are not served as static files.
+
+Not started:
+
+- JWT authentication and password hashing.
+- Rate limiting and request-size limits beyond the upload limit.
+- Dependency and secret scanning.
+- Dedicated prompt-injection defenses. The answer prompt is grounded in retrieved context, but retrieved content is still treated as untrusted input.
 
 ## 15. Future Improvements
 
-- Streaming answers over SSE/WebSocket.
+- Streaming answers over SSE or WebSocket.
 - Hybrid search (BM25 + vectors) and re-ranking.
-- Multi-document and cross-document questions.
-- Conversation memory and summarization of long chats.
-- Tool calling, agentic workflows, and MCP tool integration.
-- Cost/latency optimization: caching, smaller embedding models, index compression.
+- Multi-document selection in the UI.
+- Persistent chat history.
+- Authentication and MongoDB-backed metadata.
+- Docker, CI/CD, and deployment.
+- Cost and latency optimization: caching, smaller embedding models, and index compression.
 - Observability: tracing of retrieval quality, token usage, and latency.
 
 ## 16. License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

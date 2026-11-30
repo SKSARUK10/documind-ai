@@ -1,56 +1,91 @@
-# Backend (Node.js / Express) — DocuMind AI
+# Backend (Node.js / Express) - DocuMind AI
 
-**Status: Phase 0 placeholder — no application code yet.**
+**Status: Partial.** Upload validation, document proxying, and AI chat proxying are implemented. Authentication, MongoDB, and chat history persistence are not started.
 
 The main application backend and single entry point for the frontend.
 
-## Planned responsibilities
+## Responsibilities
+
+Implemented:
+
+- Accept document uploads and validate extension and MIME type.
+- Enforce a 10 MB upload limit.
+- Forward uploaded files to the AI service.
+- Proxy document list requests to the AI service.
+- Proxy chat requests to the AI service.
+
+Not started:
 
 - User registration, login, and JWT authentication.
 - Authorization checks and protected routes.
-- Document metadata (name, owner, size, upload date, indexing status) in MongoDB.
-- File upload handling and forwarding files to the AI service.
-- Chat/conversation history persistence.
-- Proxying question-answering requests to the FastAPI AI service.
-- Application-level APIs consumed by the React frontend.
+- Document metadata storage in MongoDB.
+- Chat and conversation history persistence.
 
-## Explicitly NOT this service's job
+## Not this service's job
 
-- PDF text extraction, chunking, embeddings, FAISS, retrieval, LLM calls — all belong to `ai-service/`.
+- PDF text extraction, chunking, embeddings, FAISS, retrieval, and LLM calls. These belong to `ai-service/`.
 
-## Planned stack
+## Stack
 
-- Node.js (LTS), Express.js
-- MongoDB + Mongoose
-- JWT auth, bcrypt for password hashing
-- Multer (or similar) for uploads
-- Deploy target: Render
+- Node.js (LTS), Express 5
+- Multer for memory uploads
+- Axios and FormData for AI service requests
+- CORS and dotenv
+- MongoDB, Mongoose, JWT, and bcrypt are not installed yet
 
-## Directory (created from Phase 5 onward)
+## Directory
 
 ```
 backend/
-├── src/
-│   ├── config/
-│   ├── controllers/
-│   ├── routes/
-│   ├── middleware/
-│   ├── models/
-│   └── services/        # calls to ai-service
-├── .env.example
-├── package.json
-└── server.js
+  src/
+    controllers/
+      ai.controller.js
+      document.controller.js
+    middleware/
+      documentUpload.js
+    routes/
+      ai.routes.js
+      document.routes.js
+      health.routes.js
+    services/
+      aiService.js
+      documentService.js
+    config/          # currently empty
+    app.js
+    server.js
+  .env.example
+  package.json
+  README.md
 ```
 
 ## Environment
 
-See [`.env.example`](./.env.example). Copy it to `.env` locally; `.env` is git-ignored.
+Each service loads its own `.env` file. Copy `.env.example` to `.env` in this directory and set:
+
+- `PORT`
+- `AI_SERVICE_URL`
+- `CORS_ORIGINS`
+
+**Future, not used yet:** `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`.
 
 ## Development
 
-Nothing to run yet. From Phase 5:
-
 ```bash
+cd backend
 npm install
+# Create .env from .env.example in this directory
 npm run dev
 ```
+
+`npm start` also runs the server without nodemon.
+
+## API
+
+- `GET /health` - backend health check.
+- `GET /api/documents` - list indexed documents from the AI service.
+- `POST /api/documents/upload` - validate and forward a document upload.
+- `POST /api/ai/chat` - proxy a chat request to the AI service.
+
+## Tests
+
+Not started. `npm test` is a placeholder that exits with an error.
