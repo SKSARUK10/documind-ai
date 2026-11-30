@@ -1,85 +1,141 @@
-# AI Service (Python / FastAPI) — DocuMind AI
+# AI Service (Python / FastAPI) - DocuMind AI
 
-**Status: Phase 1 complete — FastAPI foundation (health check, config, CORS) + agent route skeleton (schemas, `/agent/chat`, `/agent/tools`). No agent loop yet.**
+**Status: Implemented.** The service handles document ingestion, text extraction, chunking, embeddings, FAISS retrieval, agent tool calling, and the MCP server/client. The Python test suite passes.
 
-The AI/ML service. It owns everything related to turning documents into answers.
+The AI/ML service owns everything related to turning documents into answers.
 
-## Planned responsibilities
+## Responsibilities
 
-- Receive PDF files from the Node.js backend.
-- Text extraction with page numbers preserved.
-- Text chunking (overlapping windows, page-aware metadata).
-- Embedding generation.
-- Building and querying the FAISS index.
-- Retrieval of relevant context for a question.
-- Prompt assembly and paid LLM API calls.
-- Returning answer text + source/page metadata to the backend.
-- Future: agentic logic and MCP tool usage.
+Implemented:
 
-## Explicitly NOT this service's job
+- Receive PDF, CSV, XLS, and XLSX files from the Node.js backend.
+- Extract text with page numbers preserved.
+- Split text into overlapping chunks with page and sheet metadata.
+- Generate embeddings through an OpenAI-compatible API.
+- Build and query per-document FAISS indexes.
+- Retrieve relevant context for a question.
+- Run an agent with search, document info, and list-documents tools.
+- Call an OpenAI-compatible LLM.
+- Return answer text with source/page metadata.
+- Run the MCP stdio server and client.
 
-- Authentication, users, authorization, chat history, document metadata — all belong to `backend/`.
+Not this service's job:
 
-## Planned stack
+- Authentication, users, authorization, persistent chat history, and MongoDB metadata. These belong to the backend or are not started.
+
+## Stack
 
 - Python 3.11+, FastAPI, Uvicorn
-- PDF extraction library (decision in Phase 2)
-- Embedding model / provider (decision in Phase 3)
-- FAISS (Phase 3)
-- LLM SDK chosen in Phase 4 — **no provider is hard-coded now**
-- Deploy target: Render
+- pypdf for PDF extraction
+- pandas, openpyxl, and xlrd for CSV and Excel extraction
+- OpenAI-compatible embeddings and chat completions through the openai SDK
+- FAISS through langchain-community
+- MCP over stdio
+- Local JSON metadata stored beside each FAISS index
 
-## Current directory (Phase 1)
+## Directory
 
 ```
 ai-service/
-├── app/
-│   ├── __init__.py
-│   ├── main.py            # app factory, CORS, logging, router mounting
-│   ├── api/
-│   │   └── routes/
-│   │       ├── health.py   # GET /health
-│   │       └── agent.py    # POST /agent/chat (501 skeleton), GET /agent/tools
-│   ├── core/
-│   │   └── config.py      # pydantic-settings, reads .env
-│   └── models/
-│       └── agent.py       # ChatRequest / ChatResponse / trace schemas
-├── tests/
-│   ├── test_health.py
-│   └── test_agent.py
-├── .env.example
-├── requirements.txt
-├── pytest.ini
-└── README.md
-
-# planned from Phase 2+
-├── app/services/          # extraction, chunking, embeddings, retrieval, llm
-├── app/models/            # request/response schemas
-└── app/api/routes/        # documents, ask, index
+  app/
+    main.py
+    api/
+      routes/
+        health.py
+        documents.py
+        agent.py
+    core/
+      config.py
+    models/
+      agent.py
+      document.py
+    services/
+      agent_service.py
+      chunking_service.py
+      document_file_type_service.py
+      document_ingestion_service.py
+      document_metadata_service.py
+      document_storage_service.py
+      embedding_service.py
+      llm_service.py
+      mcp_client_service.py
+      mcp_tools.py
+      pdf_service.py
+      query_rewrite_service.py
+      text_extraction_service.py
+      vector_store_service.py
+    agents/          # placeholder package with empty modules
+  documind_mcp/
+    server.py
+    client.py
+  scripts/
+    create_vector.py
+  tests/             # 22 test files
+  .env.example
+  requirements.txt
+  requirements-dev.txt
+  pytest.ini
+  README.md
 ```
 
 ## Environment
 
-See [`.env.example`](./.env.example). Copy it to `.env` locally; `.env` is git-ignored. All values have defaults, so the service runs without a `.env` file.
+Each service loads its own `.env` file. Copy `.env.example` to `.env` in this directory and set:
+
+- `ALLOWED_ORIGINS`
+- `LLM_API_KEY`
+- `LLM_MODEL`
+- `LLM_BASE_URL`
+- `EMBEDDING_MODEL`
+- `STORAGE_DIR`
+
+The documented command uses port 8000 (--port 8000).
+
+## Requirements
+
+- `requirements.txt` contains runtime dependencies.
+- `requirements-dev.txt` contains the test dependencies and includes `-r requirements.txt`.
 
 ## Development
 
 ```bash
 cd ai-service
 python -m venv .venv
-.venv\Scripts\activate        # Windows
-# source .venv/bin/activate    # macOS / Linux
-pip install -r requirements.txt      # runtime
-pip install -r requirements-dev.txt  # tests
-
-uvicorn app.main:app --reload     # http://127.0.0.1:8000  (docs at /docs)
-pytest                            # smoke tests
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+# Create .env from .env.example in this directory
+uvicorn app.main:app --reload --port 8000
+# In another terminal, from ai-service:
+pytest
 ```
 
-**Implemented endpoints:** `GET /health` → `{"status":"ok","service":"documind-ai-service"}`; skeleton `POST /agent/chat` (501 until the agent loop lands) and `GET /agent/tools` (empty registry).
+## Endpoints
 
-## Conventions for later phases
+- `GET /health` - health check.
+- `POST /documents/upload` - upload and index a PDF, CSV, XLS, or XLSX file.
+- `GET /documents` - list indexed documents from local JSON metadata.
+- `POST /agent/chat` - run the agent and return an answer with sources.
+- `GET /agent/tools` - list the agent tools.
 
-- Python code style: `ruff` (planned, not yet configured).
+## MCP
+
+The MCP server exposes document search, document info, and document listing tools.
+
+```bash
+python -m documind_mcp.server
+```
+
+The agent calls the MCP server through `app/services/mcp_client_service.py`. The LangChain tool wrappers live in `app/services/mcp_tools.py`.
+
+## Tests
+
+- Tests live under `tests/`.
+- The suite has 22 test files and passes with `pytest`.
+
+## Conventions
+
+- Python code style: ruff is not configured yet.
 - Tests: `pytest` under `tests/`.
-- No secrets in code — configuration only via `app/core/config.py` + environment variables.
+- No secrets in code. Configuration comes from `app/core/config.py` and environment variables.
